@@ -1,0 +1,11 @@
+config.json
+*.session
+*.session-journal
+synced.json
+channels_cache.json
+*.json.tmp
+*.log*
+build/
+dist/
+*.spec
+__pycache__/
