@@ -1,5 +1,13 @@
 # telidrive
 
+## Quick One-Line Install (Windows PowerShell)
+
+Run this in Windows PowerShell to download the latest portable ZIP, extract it to your Desktop, and launch the app:
+
+```powershell
+irm https://github.com/Nepolian444/telidrive/releases/latest/download/telidrive-windows-portable.zip -OutFile "$env:USERPROFILE\Desktop\telidrive.zip"; Expand-Archive "$env:USERPROFILE\Desktop\telidrive.zip" -DestinationPath "$env:USERPROFILE\Desktop\telidrive" -Force; Remove-Item "$env:USERPROFILE\Desktop\telidrive.zip"; Start-Process "$env:USERPROFILE\Desktop\telidrive\start_telidrive.bat"
+```
+
 A Windows tray app that uploads files from a `telidrive` folder in your user profile to your Telegram **Saved Messages**.
 
 It signs in to your own Telegram account, so **no bot token or channel is needed**.
