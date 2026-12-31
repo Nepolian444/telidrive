@@ -1,9 +1,8 @@
-name: Build telidrive.exe
+name: Build Portable Windows ZIP
 
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -14,16 +13,106 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
-          cache: pip
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-      - name: Build
-        run: pyinstaller --onefile --noconsole --name telidrive telidrive.py
+          python-version: "3.11.9"
+
+      - name: Assemble portable runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:GITHUB_WORKSPACE 'dist/telidrive-portable'
+          $runtime = Join-Path $stage 'runtime'
+          New-Item -ItemType Directory -Path $runtime -Force | Out-Null
+
+          $pythonZip = Join-Path $env:RUNNER_TEMP 'python-3.11.9-embed-amd64.zip'
+          Invoke-WebRequest `
+            -Uri 'https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip' `
+            -OutFile $pythonZip
+          Expand-Archive -LiteralPath $pythonZip -DestinationPath $runtime -Force
+          foreach ($name in @('python.exe', 'pythonw.exe')) {
+            $signature = Get-AuthenticodeSignature -FilePath (Join-Path $runtime $name)
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Python Software Foundation') {
+              throw "$name does not have a valid Python Software Foundation signature."
+            }
+          }
+
+          $runnerPythonVersion = (& python -c "import sys; print('.'.join(map(str, sys.version_info[:3])))").Trim()
+          if ($runnerPythonVersion -ne '3.11.9') {
+            throw "Expected runner Python 3.11.9, found $runnerPythonVersion."
+          }
+          $pythonHome = (& python -c "import sys; print(sys.base_prefix)").Trim()
+
+          $dlls = Join-Path $pythonHome 'DLLs'
+          foreach ($name in @('_tkinter.pyd', 'tcl86t.dll', 'tk86t.dll')) {
+            $source = @(
+              (Join-Path $dlls $name),
+              (Join-Path $pythonHome $name)
+            ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+            if (-not $source) {
+              throw "Could not find $name in runner Python 3.11.9."
+            }
+            Copy-Item -LiteralPath $source -Destination $runtime
+          }
+
+          $tkinterSource = Join-Path $pythonHome 'Lib/tkinter'
+          $tclSource = Join-Path $pythonHome 'tcl'
+          if (-not (Test-Path -LiteralPath $tkinterSource -PathType Container)) {
+            throw "Could not find the runner's Lib/tkinter directory."
+          }
+          if (-not (Test-Path -LiteralPath $tclSource -PathType Container)) {
+            throw "Could not find the runner's Tcl/Tk directory."
+          }
+          $runtimeLib = Join-Path $runtime 'Lib'
+          New-Item -ItemType Directory -Path $runtimeLib -Force | Out-Null
+          Copy-Item -LiteralPath $tkinterSource -Destination $runtimeLib -Recurse -Force
+          Copy-Item -LiteralPath $tclSource -Destination $runtime -Recurse -Force
+
+          $sitePackages = Join-Path $runtime 'Lib/site-packages'
+          New-Item -ItemType Directory -Path $sitePackages -Force | Out-Null
+          @(
+            'python311.zip'
+            '.'
+            'Lib'
+            'Lib\site-packages'
+            '..'
+            'import site'
+          ) | Set-Content -LiteralPath (Join-Path $runtime 'python311._pth') -Encoding ascii
+
+          $getPip = Join-Path $env:RUNNER_TEMP 'get-pip.py'
+          Invoke-WebRequest -Uri 'https://bootstrap.pypa.io/get-pip.py' -OutFile $getPip
+          $portablePython = Join-Path $runtime 'python.exe'
+          & $portablePython $getPip --no-warn-script-location
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Installing pip into the portable runtime failed.'
+          }
+          & $portablePython -m pip install --no-warn-script-location --target $sitePackages -r (Join-Path $env:GITHUB_WORKSPACE 'requirements.txt')
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Installing application dependencies into the portable runtime failed.'
+          }
+          & $portablePython -c "import tkinter, customtkinter, telethon, watchdog, pystray, PIL; tkinter.Tcl(); print('Portable imports and Tcl initialization succeeded.')"
+          if ($LASTEXITCODE -ne 0) {
+            throw 'The portable runtime failed its import/Tcl smoke test.'
+          }
+
+      - name: Add application files and create ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:GITHUB_WORKSPACE 'dist/telidrive-portable'
+          foreach ($name in @('telidrive.py', 'start_telidrive.bat', 'README.md')) {
+            Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $name) -Destination $stage
+          }
+          $license = Join-Path $env:GITHUB_WORKSPACE 'LICENSE'
+          if (Test-Path -LiteralPath $license -PathType Leaf) {
+            Copy-Item -LiteralPath $license -Destination $stage
+          }
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'dist/telidrive-windows-portable.zip'
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal -Force
+
       - uses: actions/upload-artifact@v7
         with:
-          name: telidrive
-          path: dist/telidrive.exe
+          name: telidrive-windows-portable
+          path: dist/telidrive-windows-portable.zip
           if-no-files-found: error

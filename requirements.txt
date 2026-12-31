@@ -3,4 +3,3 @@ telethon==1.46.0
 watchdog==7.1.1
 pystray==0.19.5
 pillow==13.0.0
-pyinstaller==6.22.3

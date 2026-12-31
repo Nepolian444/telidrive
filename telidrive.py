@@ -21,13 +21,18 @@ from pathlib import Path
 from telethon import TelegramClient, errors, functions, types
 
 APP_NAME = "telidrive"
-# Next to the .exe when frozen (NOT PyInstaller's temp folder), else next to the script.
-APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
-CONFIG_PATH = APP_DIR / "config.json"
-SYNCED_PATH = APP_DIR / "synced.json"
-SESSION_PATH = APP_DIR / "telidrive.session"
-CACHE_PATH = APP_DIR / "channels_cache.json"
-LOG_PATH = APP_DIR / "telidrive.log"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CONFIG_PATH = Path(BASE_DIR) / "config.json"
+SYNCED_PATH = Path(BASE_DIR) / "synced.json"
+SESSION_PATH = Path(BASE_DIR) / "telidrive.session"
+CACHE_PATH = Path(BASE_DIR) / "channels_cache.json"
+LOG_PATH = Path(BASE_DIR) / "telidrive.log"
+if os.name == "nt":
+    tcl_dir = Path(BASE_DIR) / "runtime" / "tcl"
+    if (tcl_dir / "tcl8.6").is_dir():
+        os.environ.setdefault("TCL_LIBRARY", str(tcl_dir / "tcl8.6"))
+    if (tcl_dir / "tk8.6").is_dir():
+        os.environ.setdefault("TK_LIBRARY", str(tcl_dir / "tk8.6"))
 
 SUBFOLDERS = ("roblox", "3d-models", "ai-tools", "misc")
 PARTIAL_SUFFIXES = (".crdownload", ".part", ".tmp", ".partial")
@@ -119,11 +124,9 @@ def set_startup(enabled):
     if os.name != "nt":
         return
     import winreg
-    if getattr(sys, "frozen", False):
-        command = f'"{sys.executable}" --background'
-    else:
-        pythonw = Path(sys.executable).with_name("pythonw.exe")
-        command = f'"{pythonw}" "{Path(__file__).resolve()}" --background'
+    bundled_pythonw = os.path.join(BASE_DIR, "runtime", "pythonw.exe")
+    pythonw = bundled_pythonw if os.path.isfile(bundled_pythonw) else sys.executable
+    command = f'"{pythonw}" "{os.path.join(BASE_DIR, "telidrive.py")}" --background'
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
         if enabled:
             winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, command)

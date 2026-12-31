@@ -13,21 +13,22 @@ It is one-way (PC to Telegram). Deleting or renaming a local file does not chang
 3. Create an application. Any title and short name will do; platform **Desktop**.
 4. Copy the **api_id** (a number) and **api_hash** (32 characters). Keep them private.
 
-## 2. Download telidrive.exe
+## 2. Download the portable Windows ZIP
 
 1. Open this repository on GitHub and go to the **Actions** tab.
-2. Click the latest successful **Build telidrive.exe** run (green tick). If there is none, choose the workflow, then **Run workflow**.
-3. Under **Artifacts**, download **telidrive-windows** and unzip it.
+2. Open the latest successful **Build Portable Windows ZIP** run.
+3. Under **Artifacts**, download **telidrive-windows-portable** and extract the ZIP to a permanent folder where you can write, such as `C:\Users\<you>\Apps\telidrive\`. Avoid `Program Files` and the folder you sync.
 
 Artifacts expire (90 days by default). Run the workflow again to get a new one.
 
 ## 3. Run it
 
-1. Put `telidrive.exe` in a permanent folder you can write to, such as `C:\Users\<you>\Apps\telidrive\`. Not `Program Files`, and not inside the synced folder.
-2. Double-click it. The exe is unsigned, so Windows SmartScreen may warn: **More info**, then **Run anyway**.
-3. Enter API ID, API Hash and phone number (`+` and country code), choose your options and press **Save & Connect**. The window has a link to my.telegram.org.
-4. Enter the Telegram login code and, if asked, your 2FA password.
-5. Drop files into `T:\`.
+1. Double-click `start_telidrive.bat`. The bundled Python runtime and app dependencies are included; no Python installation or `pip` commands are needed.
+2. Enter API ID, API Hash and phone number (`+` and country code), choose your options and press **Save & Connect**. The window has a link to my.telegram.org.
+3. Enter the Telegram login code and, if asked, your 2FA password.
+4. Drop files into `T:\`.
+
+The launcher starts the bundled `pythonw.exe` without a console window. The runtime comes from the official Python 3.11.9 Windows embeddable distribution; the build verifies that `python.exe` and `pythonw.exe` have valid Python Software Foundation signatures. This does not guarantee Smart App Control or other Windows security policies will allow every extracted app: those decisions can depend on device policy and file reputation, and the app's Python and batch files are not individually signed.
 
 The tray icon (it may be under the `^` arrow) shows the status. Right-click it for **Open telidrive Folder**, **Settings** and **Quit**.
 
@@ -55,7 +56,7 @@ Telegram hashtags cannot contain `-`, hence the underscores.
 
 ## Your data
 
-These files are created next to the exe:
+These files are created inside the extracted app folder:
 
 | File | Contents |
 |---|---|
@@ -64,15 +65,17 @@ These files are created next to the exe:
 | `synced.json` | What has been uploaded |
 | `telidrive.log` | Log for troubleshooting |
 
-Never share or commit them. To revoke access: Telegram, **Settings**, **Devices**, end the session.
+Never share or commit these files. To revoke access: Telegram, **Settings**, **Devices**, end the session.
 
 If Desktop is backed up by OneDrive, the `telidrive` folder lives there too.
 
 ## Uninstall
 
-Untick **Run automatically on Windows startup** in Settings, press Save & Connect, Quit, then delete the exe and the files above.
+Untick **Run automatically on Windows startup** in Settings, press Save & Connect, Quit, then delete the extracted app folder and the files above.
 
 ## Run from source
+
+For development only, install Python 3.11 and the dependencies:
 
 ```
 py -3.11 -m pip install -r requirements.txt
